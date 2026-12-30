@@ -43,12 +43,10 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      # Optional code signing: set the CSC_LINK / CSC_KEY_PASSWORD
+      # repository secrets and pass them as `env:` on this step.
       - name: Build Windows installers (NSIS + portable)
         run: npx electron-builder --win nsis portable
-        env:
-          # Set these repository secrets to sign the exe (optional).
-          # CSC_LINK: ${{ secrets.CSC_LINK }}
-          # CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
 
       - name: Upload exe artifacts
         uses: actions/upload-artifact@v4
