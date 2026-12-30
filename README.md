@@ -42,6 +42,15 @@ The installed/portable exe launches in Dino King mode by default; run
 `Dino King.exe --classic` for pure chrome://dino, `--debug` for demo keys.
 `npm start` runs the same page in Electron for development.
 
+### Building the Windows exe without wine (Linux CI boxes)
+
+electron-builder normally runs the NSIS installer under wine once to generate
+the uninstaller. On a wineless box set `DK_UNINSTALLER_JS=1` (the
+`dist:win-nowine` script) — `tools/patch-electron-builder.js` (applied
+automatically via `postinstall`) makes electron-builder use its pure-JS
+NSIS runner instead. Note the exe resource edit (icon/version) still needs
+wine, or build on Windows CI where everything runs natively.
+
 ## Controls
 
 | Input                | Action                                        |

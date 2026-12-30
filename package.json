@@ -12,8 +12,11 @@
     "start:dk": "electron . --dk",
     "start:classic": "electron . --classic",
     "smoke": "xvfb-run -a electron tools/smoke.js",
+    "postinstall": "node tools/patch-electron-builder.js",
     "dist:win": "electron-builder --win nsis portable",
-    "parity": "python3 tools/extract.py"
+    "dist:win-nowine": "DK_UNINSTALLER_JS=1 electron-builder --win nsis portable",
+    "parity": "python3 tools/extract.py",
+    "singlefile": "python3 tools/build_singlefile.py"
   },
   "devDependencies": {
     "electron": "^33.2.0",
