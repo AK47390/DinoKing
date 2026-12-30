@@ -1,0 +1,349 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dino King — chrome://dino, crowned</title>
+<meta name="description" content="Dino King is the exact Chrome dino runner plus a diegetic 1-bit roguelite layer: amber streaks, relic abilities and a King Score, all on the original canvas.">
+<meta name="theme-color" content="#f7f7f7">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23f7f7f7'/%3E%3Cpath d='M8 1 L15 8 L8 15 L1 8 Z' fill='%23d97706'/%3E%3C/svg%3E">
+<style>
+  :root{
+    --paper:#f7f7f7; --card:#fffdf7; --ink:#202124; --ink-soft:#535353;
+    --muted:#5f6368; --amber:#d97706; --amber-dark:#92580a; --amber-bright:#f59e0b;
+    --border:#202124; --shadow:#202124;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{ --paper:#202124; --card:#292a2d; --ink:#e8eaed; --ink-soft:#dadce0;
+      --muted:#9aa0a6; --amber:#f59e0b; --amber-dark:#fbbf24; --border:#e8eaed; --shadow:#000; }
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0; background:var(--paper); color:var(--ink);
+    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+    line-height:1.5;
+  }
+  ::selection{background:var(--amber-bright);color:#202124}
+  .wrap{max-width:1040px;margin:0 auto;padding:0 20px}
+  a{color:var(--amber-dark)}
+  :focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+
+  .skip{position:absolute;left:-9999px;top:0;background:var(--amber-bright);color:#202124;padding:8px 14px;z-index:10;font-weight:700}
+  .skip:focus{left:8px;top:8px}
+
+  /* ---------- header ---------- */
+  header.top{
+    position:sticky;top:0;z-index:5;background:var(--paper);
+    border-bottom:2px solid var(--border);
+  }
+  .top-in{display:flex;align-items:center;gap:18px;padding:11px 0}
+  .logo{display:flex;align-items:center;gap:9px;font-weight:800;letter-spacing:.08em;color:var(--ink);text-decoration:none}
+  .logo .gem{width:16px;height:16px;background:var(--amber);transform:rotate(45deg);border:2px solid var(--border);flex:none}
+  nav.main{margin-left:auto;display:flex;gap:16px;flex-wrap:wrap}
+  nav.main a{color:var(--ink-soft);text-decoration:none;font-size:13px;letter-spacing:.05em}
+  nav.main a:hover{color:var(--amber-dark);text-decoration:underline}
+
+  /* ---------- hero ---------- */
+  .hero{text-align:center;padding:56px 0 8px}
+  .kicker{letter-spacing:.24em;font-size:12px;font-weight:700;color:var(--amber-dark)}
+  h1{margin:6px 0 10px;font-size:clamp(52px,11vw,104px);line-height:.95;letter-spacing:.02em;font-weight:800}
+  h1 .king{color:var(--amber-dark)}
+  .tagline{max-width:640px;margin:0 auto 24px;font-size:clamp(15px,2.4vw,18px);color:var(--ink-soft)}
+  .ctas{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-bottom:14px}
+  .btn{
+    display:inline-block;text-decoration:none;font-weight:700;font-size:15px;
+    padding:12px 22px;border:2px solid var(--border);color:var(--ink);background:var(--card);
+    box-shadow:4px 4px 0 var(--shadow);transition:transform .08s ease,box-shadow .08s ease;
+  }
+  .btn:hover{transform:translate(-1px,-1px);box-shadow:5px 5px 0 var(--shadow)}
+  .btn:active{transform:translate(3px,3px);box-shadow:1px 1px 0 var(--shadow)}
+  .btn.primary{background:var(--amber-bright);color:#202124}
+  .btn small{display:block;font-size:10.5px;font-weight:400;letter-spacing:.06em;opacity:.75}
+  .stats-strip{
+    display:flex;gap:0;justify-content:center;flex-wrap:wrap;margin:18px auto 0;max-width:640px;
+    border:2px solid var(--border);background:var(--card);box-shadow:4px 4px 0 var(--shadow);
+  }
+  .stat{flex:1 1 120px;padding:10px 8px;text-align:center}
+  .stat + .stat{border-left:1.5px solid var(--ink-soft)}
+  .stat b{display:block;font-size:20px}
+  .stat span{font-size:10.5px;letter-spacing:.14em;color:var(--muted)}
+
+  /* ---------- animated scene ---------- */
+  .scene{
+    position:relative;height:190px;margin:34px auto 0;max-width:900px;overflow:hidden;
+    border:2px solid var(--border);background:var(--paper);box-shadow:6px 6px 0 var(--shadow);
+  }
+  .sun{position:absolute;top:18px;right:54px;width:30px;height:30px;background:var(--amber-bright);border:2px solid var(--border)}
+  .cloud{position:absolute;background:var(--ink-soft);opacity:.55}
+  .cloud.c1{top:26px;left:12%;width:64px;height:10px}
+  .cloud.c2{top:52px;left:58%;width:44px;height:8px}
+  .ground-line{position:absolute;left:0;right:0;bottom:34px;height:3px;background:var(--ink-soft)}
+  .ground-dashes{
+    position:absolute;left:0;right:0;bottom:38px;height:5px;
+    background:repeating-linear-gradient(90deg,var(--ink-soft) 0 16px,transparent 16px 34px);
+    animation:dashes .55s linear infinite;
+  }
+  @keyframes dashes{from{background-position-x:0}to{background-position-x:-34px}}
+  .dino-run{position:absolute;left:16%;bottom:34px;width:92px;animation:bob .28s steps(2) infinite alternate}
+  @keyframes bob{from{transform:translateY(0)}to{transform:translateY(-5px)}}
+  .cactus-run{position:absolute;bottom:34px;left:-46px;width:30px;animation:runby 6.5s linear infinite}
+  @keyframes runby{from{transform:translateX(0)}to{transform:translateX(1060px)}}
+
+  /* ---------- sections ---------- */
+  section.block{padding:44px 0 0}
+  section.block h2{font-size:15px;letter-spacing:.22em;margin:0 0 6px;color:var(--amber-dark)}
+  section.block > .wrap > p.lede{margin:0 0 20px;color:var(--ink-soft);max-width:680px}
+  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
+  .card{
+    background:var(--card);border:2px solid var(--border);box-shadow:4px 4px 0 var(--shadow);
+    padding:18px;text-decoration:none;color:var(--ink);display:block;
+  }
+  a.card:hover{transform:translate(-1px,-1px);box-shadow:5px 5px 0 var(--shadow)}
+  .card h3{margin:0 0 8px;font-size:17px}
+  .card p{margin:0;font-size:13.5px;color:var(--ink-soft)}
+  .card .go{display:inline-block;margin-top:12px;font-weight:700;font-size:13px;color:var(--amber-dark)}
+  .tag{display:inline-block;font-size:10px;letter-spacing:.12em;border:1.5px solid var(--border);padding:1px 7px;margin-bottom:10px;background:var(--paper)}
+  .tag.amber{background:var(--amber-bright);color:#202124}
+
+  .relics{display:grid;grid-template-columns:repeat(auto-fit,minmax(225px,1fr));gap:14px}
+  .relic{background:var(--card);border:2px solid var(--border);padding:14px;box-shadow:4px 4px 0 var(--shadow)}
+  .relic .head{display:flex;align-items:center;gap:9px;margin-bottom:8px}
+  .glyph{
+    width:26px;height:26px;flex:none;display:grid;place-items:center;font-weight:800;font-size:14px;
+    background:var(--ink-soft);color:var(--paper);border:2px solid var(--border);
+  }
+  .relic h3{margin:0;font-size:15px}
+  .rarity{margin-left:auto;font-size:10px;letter-spacing:.1em;padding:1px 7px;border:1.5px solid var(--border)}
+  .rarity.common{background:var(--paper);color:var(--ink-soft)}
+  .rarity.rare{background:#fde68a;color:#92400e;border-color:#92400e}
+  .rarity.epic{background:#202124;color:#fbbf24;border-color:#fbbf24}
+  .relic p{margin:0;font-size:13px;color:var(--ink-soft)}
+  .relic .dur{display:block;margin-top:8px;font-size:11px;letter-spacing:.08em;color:var(--amber-dark);font-weight:700}
+
+  .controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px}
+  .ctl{background:var(--card);border:2px solid var(--border);padding:14px;box-shadow:4px 4px 0 var(--shadow)}
+  .ctl kbd{
+    display:inline-block;border:1.5px solid var(--border);background:var(--paper);color:var(--ink);
+    padding:1px 7px;margin:0 2px 6px 0;font-family:inherit;font-size:12.5px;box-shadow:2px 2px 0 var(--shadow);
+  }
+  .ctl p{margin:4px 0 0;font-size:13px;color:var(--ink-soft)}
+
+  .score-strip{display:flex;flex-wrap:wrap;gap:10px}
+  .score-chip{border:2px solid var(--border);background:var(--card);padding:9px 14px;font-size:13px;box-shadow:3px 3px 0 var(--shadow)}
+  .score-chip b{color:var(--amber-dark)}
+
+  .download{
+    border:2px solid var(--border);background:var(--card);box-shadow:6px 6px 0 var(--shadow);padding:22px;
+  }
+  .download code{background:var(--paper);border:1.5px solid var(--ink-soft);padding:1px 6px;font-family:inherit;font-size:12.5px}
+  .download p{color:var(--ink-soft);font-size:14px;margin:8px 0}
+
+  footer{margin-top:56px;border-top:2px solid var(--border);padding:20px 0 30px;color:var(--muted);font-size:12.5px}
+  footer .wrap{display:flex;gap:14px;flex-wrap:wrap;justify-content:space-between}
+
+  @media (max-width:560px){
+    .stat{flex-basis:45%}
+    .stat + .stat{border-left:none}
+    .dino-run{left:8%}
+    nav.main{display:none}
+  }
+  @media (prefers-reduced-motion: reduce){
+    html{scroll-behavior:auto}
+    .ground-dashes,.dino-run,.cactus-run{animation:none}
+    .cactus-run{left:72%}
+    .btn,.card{transition:none}
+  }
+</style>
+</head>
+<body>
+<a class="skip" href="#play">Skip to play</a>
+
+<header class="top">
+  <div class="wrap top-in">
+    <a class="logo" href="landing.html"><span class="gem" aria-hidden="true"></span>DINO&nbsp;KING</a>
+    <nav class="main" aria-label="Page sections">
+      <a href="#play">Play</a>
+      <a href="#relics">Relics</a>
+      <a href="#controls">Controls</a>
+      <a href="#download">Get the exe</a>
+      <a href="https://github.com/AK47390/DinoKing">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <div class="wrap hero" id="play">
+    <div class="kicker">CHROME://DINO · ROGUELITE EDITION</div>
+    <h1>DINO <span class="king">KING</span></h1>
+    <p class="tagline">
+      The exact Chrome dino runner — same canvas, same sprites, same physics —
+      plus a diegetic roguelite layer drawn in the same 1-bit ink. Chain amber
+      streaks, grab relics, bend time, and chase the King Score.
+    </p>
+    <div class="ctas">
+      <a class="btn primary" href="index.html?dk=1">▶ Play Dino King<small>ENDLESS · AMBER + RELICS</small></a>
+      <a class="btn" href="index.html?dk=1&amp;mode=daily">Daily seed<small>SAME RUN FOR EVERYONE TODAY</small></a>
+      <a class="btn" href="index.html?classic=1">Classic parity<small>PURE CHROME://DINO</small></a>
+    </div>
+    <div class="stats-strip" aria-label="Your saved records">
+      <div class="stat"><b id="stat-best">0</b><span>BEST DISTANCE</span></div>
+      <div class="stat"><b id="stat-king">0</b><span>BEST KING SCORE</span></div>
+      <div class="stat"><b id="stat-amber">0</b><span>AMBER BANKED</span></div>
+      <div class="stat"><b id="stat-runs">0</b><span>RUNS</span></div>
+    </div>
+
+    <div class="scene" role="img" aria-label="An animated pixel desert: a dinosaur running past a cactus under a square sun.">
+      <div class="sun" aria-hidden="true"></div>
+      <div class="cloud c1" aria-hidden="true"></div>
+      <div class="cloud c2" aria-hidden="true"></div>
+      <svg class="dino-run" viewBox="0 0 48 48" aria-hidden="true">
+        <g fill="#92400e">
+          <polygon points="0,30 14,25 14,35"/>
+          <rect x="12" y="20" width="20" height="14"/>
+          <rect x="28" y="10" width="8" height="14"/>
+          <rect x="28" y="4" width="16" height="10"/>
+          <rect x="40" y="10" width="7" height="6"/>
+          <rect x="16" y="34" width="5" height="11"/>
+          <rect x="14" y="44" width="10" height="3"/>
+          <rect x="27" y="34" width="5" height="11"/>
+          <rect x="25" y="44" width="10" height="3"/>
+        </g>
+        <rect x="37" y="7" width="3" height="3" fill="#f7f7f7"/>
+      </svg>
+      <svg class="cactus-run" viewBox="0 0 30 40" aria-hidden="true">
+        <g fill="#535353">
+          <rect x="12" y="2" width="6" height="36"/>
+          <rect x="4" y="12" width="5" height="12"/>
+          <rect x="4" y="21" width="11" height="4"/>
+          <rect x="21" y="8" width="5" height="14"/>
+          <rect x="14" y="19" width="12" height="4"/>
+        </g>
+      </svg>
+      <div class="ground-dashes" aria-hidden="true"></div>
+      <div class="ground-line" aria-hidden="true"></div>
+    </div>
+  </div>
+
+  <section class="block" aria-labelledby="modes-h">
+    <div class="wrap">
+      <h2 id="modes-h">CHOOSE YOUR RUN</h2>
+      <p class="lede">Three ways in, one canvas. Classic mode installs none of the Dino King code — pixel-for-pixel the browser game you already know.</p>
+      <div class="cards">
+        <a class="card" href="index.html?dk=1">
+          <span class="tag amber">ENDLESS</span>
+          <h3>Dino King</h3>
+          <p>Amber patterns, streak bonuses, near-miss points, eight relic abilities and a post-run King Score summary — all on the original 600×150 canvas.</p>
+          <span class="go">Play endless →</span>
+        </a>
+        <a class="card" href="index.html?dk=1&amp;mode=daily">
+          <span class="tag">DAILY · <span id="daily-seed">—</span></span>
+          <h3>Daily Fossil</h3>
+          <p>One seeded run per day, identical relic and amber sequence for every player. Compare King Scores with your friends tomorrow.</p>
+          <span class="go">Play today's seed →</span>
+        </a>
+        <a class="card" href="index.html?classic=1">
+          <span class="tag">PARITY</span>
+          <h3>Classic chrome://dino</h3>
+          <p>Just the dinosaur. No amber, no relics, no overlay — the upstream game exactly as Chromium ships it.</p>
+          <span class="go">Play classic →</span>
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <section class="block" id="relics" aria-labelledby="relics-h">
+    <div class="wrap">
+      <h2 id="relics-h">EIGHT RELICS</h2>
+      <p class="lede">Relics drop about once a minute (with a pity timer for rare-or-better). Grab one to bank its ability — some stack, some conflict. Speed and Time Slower refuse to coexist.</p>
+      <div class="relics">
+        <div class="relic"><div class="head"><span class="glyph">L</span><h3>Link</h3><span class="rarity common">COMMON</span></div><p>Chain pickups inside the window to build a score multiplier up to ×2.0. Each link extends Link a little, and every 5th link smashes the next obstacle.</p><span class="dur">8s · CHAIN BUILDER</span></div>
+        <div class="relic"><div class="head"><span class="glyph">I</span><h3>Invincibility</h3><span class="rarity rare">RARE</span></div><p>Pass straight through hazards. The dotted ring flashes faster in the warning window before it fades.</p><span class="dur">6s · SURVIVE ANYTHING</span></div>
+        <div class="relic"><div class="head"><span class="glyph">S</span><h3>Increased Speed</h3><span class="rarity rare">RARE</span></div><p>The world runs at 1.35× — and every point you earn pays ×1.25 on top. Conflicts with Time Slower.</p><span class="dur">5s · FAST &amp; GREEDY</span></div>
+        <div class="relic"><div class="head"><span class="glyph">D</span><h3>Double Jump</h3><span class="rarity common">COMMON</span></div><p>Up to three jumps before you land, refilled on touchdown. Press jump again mid-air to spend one.</p><span class="dur">12s · TRIPLE ARC</span></div>
+        <div class="relic"><div class="head"><span class="glyph">T</span><h3>Time Slower</h3><span class="rarity epic">EPIC</span></div><p>The world slows to 0.55× while your own ability timers keep real time. Conflicts with Increased Speed.</p><span class="dur">5s · BREATHE</span></div>
+        <div class="relic"><div class="head"><span class="glyph">M</span><h3>Magnet</h3><span class="rarity common">COMMON</span></div><p>Amber and relics within 140px bend toward you along dotted pull lines. Route greedily, collect everything.</p><span class="dur">8s · VACUUM</span></div>
+        <div class="relic"><div class="head"><span class="glyph">Z</span><h3>Laser</h3><span class="rarity epic">EPIC</span></div><p>Banked charges destroy the hazard that reaches you. Armored targets cost two charges — spend them wisely.</p><span class="dur">3 CHARGES · HITSCAN</span></div>
+        <div class="relic"><div class="head"><span class="glyph">G</span><h3>Gigantification</h3><span class="rarity epic">EPIC</span></div><p>A destruction aura replaces the sprite: anything that reaches you is smashed. Conflicts with Invincibility.</p><span class="dur">6s · SMASH AURA</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="block" id="controls" aria-labelledby="controls-h">
+    <div class="wrap">
+      <h2 id="controls-h">HOW TO PLAY</h2>
+      <p class="lede">Keyboard, mouse, or thumbs — the same moves everywhere. On the title screen, Space both opens the run and starts it.</p>
+      <div class="controls">
+        <div class="ctl"><kbd>Space</kbd><kbd>↑</kbd><p><b>Jump.</b> Tap the dino or the canvas on touch devices. With Double Jump, press again mid-air.</p></div>
+        <div class="ctl"><kbd>↓</kbd><p><b>Duck.</b> Slide under pterodactyls and drop fast from a jump.</p></div>
+        <div class="ctl"><kbd>Enter</kbd><p><b>Restart</b> instantly after a crash — no menus, straight back in.</p></div>
+        <div class="ctl"><kbd>P</kbd><p><b>Pause / resume.</b> Also on the HUD bar, along with the menu button to reopen the title screen.</p></div>
+      </div>
+
+      <h2 style="margin-top:34px">SCORING, QUICKLY</h2>
+      <div class="score-strip">
+        <span class="score-chip">◆ Amber <b>+25</b> each</span>
+        <span class="score-chip">Streak ×5 <b>+50 bonus</b></span>
+        <span class="score-chip">Relic grabbed <b>+50</b></span>
+        <span class="score-chip">Obstacle jumped clear <b>+50 near miss</b></span>
+        <span class="score-chip">Obstacle destroyed <b>+100</b></span>
+        <span class="score-chip">Game over panel keeps <b>AMBER · KING · SEED</b></span>
+      </div>
+    </div>
+  </section>
+
+  <section class="block" id="download" aria-labelledby="download-h">
+    <div class="wrap">
+      <h2 id="download-h">TAKE IT OFFLINE</h2>
+      <div class="download">
+        <p><b>Windows exe:</b> build the NSIS installer + portable exe with <code>npm install</code> then <code>npm run dist:win</code> — or grab them from a tagged GitHub Release. The exe opens on the Dino King title screen; run <code>Dino King.exe --classic</code> for pure parity.</p>
+        <p><b>One HTML file:</b> <code>python3 tools/build_singlefile.py</code> produces a single self-contained <code>dist/DinoKing.html</code> you can double-click anywhere. No server, no build step.</p>
+        <p><b>Anywhere else:</b> serve this folder with any static server (<code>python3 -m http.server</code>) and open <code>landing.html</code> — that's this page.</p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>© Dino King contributors · MIT</span>
+    <span>Chrome dino game © The Chromium Authors (BSD-3-Clause) · <a href="README.md">README</a> · <a href="https://github.com/AK47390/DinoKing">GitHub</a></span>
+    <span id="year"></span>
+  </div>
+</footer>
+
+<script>
+  // Saved records: same localStorage keys the game writes (see
+  // src/dk/lib/store.js and the high-score shim in index.html). Everything
+  // is read defensively — on file:// or with storage disabled the landing
+  // page simply shows zeroes.
+  (function () {
+    function readJSON(key) {
+      try {
+        var raw = localStorage.getItem(key);
+        return raw ? JSON.parse(raw) : null;
+      } catch (e) { return null; }
+    }
+    function readNum(key) {
+      try { return Number(localStorage.getItem(key)) || 0; }
+      catch (e) { return 0; }
+    }
+    var save = readJSON("dinoking.save.v1") || {};
+    var best = Math.max(save.highScore || 0, save.bestDistance || 0, readNum("dino-high-score"));
+    document.getElementById("stat-best").textContent = best;
+    document.getElementById("stat-king").textContent = save.bestKing || 0;
+    document.getElementById("stat-amber").textContent = save.amber || 0;
+    document.getElementById("stat-runs").textContent = save.runs || 0;
+
+    // Daily seed label: same local-date scheme as src/dk/lib/rng.js.
+    var now = new Date();
+    var mm = String(now.getMonth() + 1).padStart(2, "0");
+    var dd = String(now.getDate()).padStart(2, "0");
+    document.getElementById("daily-seed").textContent =
+      now.getFullYear() + "-" + mm + "-" + dd;
+
+    document.getElementById("year").textContent = now.getFullYear();
+  })();
+</script>
+</body>
+</html>

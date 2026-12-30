@@ -16,7 +16,8 @@
     "dist:win": "electron-builder --win nsis portable",
     "dist:win-nowine": "DK_UNINSTALLER_JS=1 electron-builder --win nsis portable",
     "parity": "python3 tools/extract.py",
-    "singlefile": "python3 tools/build_singlefile.py"
+    "singlefile": "python3 tools/build_singlefile.py",
+    "start:landing": "electron . --landing"
   },
   "devDependencies": {
     "electron": "^33.2.0",
@@ -32,6 +33,7 @@
     },
     "files": [
       "main.js",
+      "landing.html",
       "index.html",
       "src/**/*",
       "assets/**/*",

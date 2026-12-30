@@ -15,6 +15,7 @@ const DEFAULTS = {
   amber: 0,
   runs: 0,
   bestDistance: 0,
+  bestKing: 0,
   daily: {}, // date -> { seed, score, amber }
   missions: {},
   settings: { classic: false, muted: false },
@@ -72,10 +73,11 @@ export class SaveStore {
     this.save();
   }
 
-  recordRun({ distance, amber, seed, mode }) {
+  recordRun({ distance, amber, seed, mode, kingScore = 0 }) {
     this.data.runs += 1;
     this.data.amber += amber;
     this.data.bestDistance = Math.max(this.data.bestDistance, distance);
+    this.data.bestKing = Math.max(this.data.bestKing || 0, kingScore || 0);
     if (distance > this.data.highScore) this.data.highScore = distance;
     if (mode === "daily" && seed) {
       this.data.daily[seed] = { score: distance, amber };

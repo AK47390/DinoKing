@@ -162,13 +162,30 @@ async function pressKey(win, key, code) {
   );
   check("dk: layer installed with state", dkInstalled === true);
 
+  // The DK landing overlay is up at start; the same Space press that the
+  // game uses to start a run must also dismiss it.
+  const landingShown = await win.webContents.executeJavaScript(`(() => {
+    const el = document.getElementById("dk-landing");
+    return !!el && el.classList.contains("dk-show") &&
+      getComputedStyle(el).display !== "none";
+  })()`);
+  check("dk: landing overlay shown at start", landingShown === true);
+
   const dkRun = await startRun(win);
   check("dk: Space starts the run", !!(dkRun && dkRun.playing), JSON.stringify(dkRun));
 
-  // Debug keys: 1=invincibility (keeps the run alive), 2=doublejump, 3=magnet.
-  await pressKey(win, "1", 49);
+  const landingHidden = await win.webContents.executeJavaScript(`(() => {
+    const el = document.getElementById("dk-landing");
+    return !!el && !el.classList.contains("dk-show");
+  })()`);
+  check("dk: Space dismisses landing overlay", landingHidden === true);
+
+  // Debug keys grant in ABILITIES order (all eight now implemented):
+  // 1=link, 2=invincibility (keeps the run alive), 3=speed, 4=doublejump,
+  // 5=timeslower, 6=magnet, 7=laser, 8=gigantification.
   await pressKey(win, "2", 50);
-  await pressKey(win, "3", 51);
+  await pressKey(win, "4", 52);
+  await pressKey(win, "6", 54);
   const dkState = await win.webContents.executeJavaScript(`(() => {
     const s = window.__dinoKing && window.__dinoKing.state;
     if (!s) return null;
@@ -184,6 +201,41 @@ async function pressKey(win, key, code) {
     !!(dkState && ["invincibility", "doublejump", "magnet"].every((id) =>
       dkState.active && dkState.active.includes(id))),
     JSON.stringify(dkState && dkState.active));
+
+  // Remaining launch abilities and their conflict rules: Speed is replaced
+  // by Time Slower; Gigantification replaces Invincibility and vice versa,
+  // so re-grant Invincibility last to keep the run alive below.
+  await pressKey(win, "3", 51); // speed
+  const speedGranted = await win.webContents.executeJavaScript(
+    `Object.prototype.hasOwnProperty.call(window.__dinoKing.state.active, "speed")`,
+  );
+  await pressKey(win, "5", 53); // timeslower (conflicts speed)
+  await pressKey(win, "1", 49); // link
+  await pressKey(win, "7", 55); // laser
+  await pressKey(win, "8", 56); // gigantification (conflicts invincibility)
+  await pressKey(win, "2", 50); // invincibility back on
+  const dkAbilities = await win.webContents.executeJavaScript(`(() => {
+    const s = window.__dinoKing.state;
+    return {
+      active: Object.keys(s.active),
+      laserCharges: s.active.laser ? s.active.laser.charges : null,
+      popups: Array.isArray(s.popups),
+    };
+  })()`);
+  check("dk: speed replaced by timeslower (conflict)",
+    speedGranted === true && !!dkAbilities &&
+    !dkAbilities.active.includes("speed") &&
+    dkAbilities.active.includes("timeslower"),
+    JSON.stringify(dkAbilities && dkAbilities.active));
+  check("dk: link + laser granted with charges",
+    !!(dkAbilities && dkAbilities.active.includes("link") &&
+      dkAbilities.active.includes("laser") &&
+      typeof dkAbilities.laserCharges === "number" && dkAbilities.popups),
+    JSON.stringify(dkAbilities));
+  check("dk: invincibility restored, gigantification replaced",
+    !!(dkAbilities && dkAbilities.active.includes("invincibility") &&
+      !dkAbilities.active.includes("gigantification")),
+    JSON.stringify(dkAbilities && dkAbilities.active));
 
   await sleep(3500);
   const dkState2 = await win.webContents.executeJavaScript(`(() => {
@@ -202,7 +254,31 @@ async function pressKey(win, key, code) {
     !!(dkState2 && (dkState2.pickups > 0 || dkState2.amber > 0 || dkState2.kingScore > 0)),
     JSON.stringify(dkState2));
   check("dk: invincibility kept the run alive", !!(dkState2 && !dkState2.crashed));
+
+  const pauseOk = await win.webContents.executeJavaScript(`(() => {
+    const h = window.__dinoKing;
+    if (!h || typeof h.togglePause !== "function" || !h.togglePause()) return false;
+    const pausedOnce = window.DinoGame.instance.paused === true;
+    h.togglePause();
+    return pausedOnce && window.DinoGame.instance.paused === false;
+  })()`);
+  check("dk: pause toggles runner state", pauseOk === true);
+
   check("dk: no console errors", errors.length === 0, errors.slice(0, 3).join(" | "));
+
+  // ---- 5. Landing page ---------------------------------------------------
+  errors = [];
+  await win.loadFile(path.join(ROOT, "landing.html"));
+  await sleep(500);
+  const landingInfo = await win.webContents.executeJavaScript(`(() => {
+    const h = document.querySelector("h1");
+    const play = document.querySelector("a[href*='dk=1']");
+    return { title: h ? h.textContent.trim() : "", play: !!play };
+  })()`);
+  check("landing: headline + play link present",
+    /DINO/.test(landingInfo.title) && landingInfo.play === true,
+    JSON.stringify(landingInfo));
+  check("landing: no console errors", errors.length === 0, errors.slice(0, 3).join(" | "));
 
   await win.destroy();
   const failed = results.filter((r) => !r.ok).length;
