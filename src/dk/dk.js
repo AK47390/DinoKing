@@ -805,9 +805,16 @@ function initDinoKing() {
 
   function togglePause() {
     const runner = dino();
-    if (!runner || !runner.playing || runner.crashed) return false;
-    if (runner.paused) runner.play();
-    else runner.stop();
+    if (!runner || runner.crashed) return false;
+    // runner.stop() also clears `playing`, so a paused runner must be
+    // resumed before the playing check, or pause could never unpause.
+    if (runner.paused) {
+      runner.play();
+    } else if (runner.playing) {
+      runner.stop();
+    } else {
+      return false;
+    }
     syncPauseButton();
     return true;
   }
