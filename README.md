@@ -1,0 +1,120 @@
+# Dino King
+
+The real chrome://dino runner — same shell, same CSS, same sprite sheet, same
+sounds, same physics — with an optional roguelite layer that lives *inside*
+the game canvas in strict 1-bit ink.
+
+- **Classic / parity mode** (default on the web, `--classic` in the exe):
+  byte-for-byte the Chrome offline dino game. The Dino King code is not even
+  installed (`?classic=1`, or no query at all).
+- **Dino King mode** (`?dk=1`, default in the exe): amber shards, ability
+  relics, active-ability cues and a post-run King Score summary are drawn on
+  the same 600x150 canvas with the same `#535353` ink. No DOM overlays, no
+  colour, no icon rings — everything is diegetic.
+
+## Run it
+
+Web (any static server):
+
+```bash
+python3 -m http.server 8080
+# http://localhost:8080/            → chrome://dino (exact parity)
+# http://localhost:8080/?classic=1  → same, explicit
+# http://localhost:8080/?dk=1       → Dino King
+# http://localhost:8080/?dk=1&mode=daily   → seeded daily run
+# http://localhost:8080/?dk=1&seed=endless:demo&debug=1
+```
+
+Desktop (Windows exe):
+
+```bash
+npm install
+npm run dist:win        # → release/DinoKing-Setup-1.0.0.exe + DinoKing-Portable-1.0.0.exe
+```
+
+Single-file build (one HTML file, everything embedded — double-click to play):
+
+```bash
+python3 tools/build_singlefile.py   # → dist/DinoKing.html (Dino King on by default)
+```
+
+The installed/portable exe launches in Dino King mode by default; run
+`Dino King.exe --classic` for pure chrome://dino, `--debug` for demo keys.
+`npm start` runs the same page in Electron for development.
+
+## Controls
+
+| Input                | Action                                        |
+| -------------------- | --------------------------------------------- |
+| Space / ArrowUp      | jump (again mid-air with Double Jump active)  |
+| ArrowDown            | duck                                          |
+| Enter                | restart                                       |
+| 1..8                 | *debug only* (`?debug=1`): grant abilities    |
+
+Debug grant order follows the implemented launch set:
+`1` Invincibility · `2` Double Jump · `3` Magnet.
+
+## Launch ability set (implemented)
+
+| Ability       | Rarity | Behaviour                                                        |
+| ------------- | ------ | ---------------------------------------------------------------- |
+| Invincibility | rare   | 6 s, pass through hazards; dotted ring flashes in warning window |
+| Double Jump   | common | 12 s, up to 3 jumps, budget refills on landing                   |
+| Magnet        | common | 8 s, pulls amber/relics within 140 px along dotted pull lines    |
+
+Relics spawn roughly once a minute with a pity timer (a rare+ relic is forced
+after 45 s without one). Amber clusters spawn every 4–7 s; each shard is +25
+King Score. The Game Over panel keeps the exact Chrome layout and adds a
+1-bit summary: `AMBER`, `KING`, `SEED`.
+
+## Architecture
+
+```
+index.html                 Chrome offline page shell (rebuilt from Chromium sources)
+vendor/dino-game.js        upstream Chromium bundle + the only patch: a small
+                           hook block that exposes window.DinoGame and forwards
+                           preUpdate / resolveCollision / onGameOver / render
+                           to window.__dinoKing when it exists
+src/dk/dk.js               Dino King layer (installed only with ?dk=1)
+src/dk/lib/abilities.js    data-driven ability schema + stack rules
+src/dk/lib/collision.js    authoritative hit-resolution priority
+src/dk/lib/pixel.js        1-bit drawing helpers (sprite digits mirror DistanceMeter)
+src/dk/lib/rng.js          seeded RNG streams (obstacle-agnostic, relic, ambient)
+src/dk/lib/store.js        versioned localStorage save
+tools/extract.py           rebuilds index.html / bundle / assets from the mirror
+tools/smoke.js             Electron smoke + parity test
+```
+
+`?dk=0` or `?classic=1` guarantees the stock game: `src/dk/dk.js` exits early
+and never defines `window.__dinoKing`.
+
+## Parity + smoke test
+
+`tools/smoke.js` runs the real game inside a real Chromium (Electron):
+
+```bash
+npm install
+npm run smoke              # xvfb-run -a electron tools/smoke.js
+```
+
+Checks (all must pass):
+
+1. idle canvas of `?classic=1` is pixel-sampled-identical (≤1% tolerance,
+   absorbs randomized blink timing) to `vendor/chrome-dino-baseline.html`;
+2. classic/default pages never define `window.__dinoKing`;
+3. Space starts runs on both classic and dk pages;
+4. `?dk=1` grants abilities, collects amber, advances state, stays alive
+   under Invincibility, with no console errors.
+
+CI (`.github/workflows/build.yml`) runs the smoke test on every push, then
+builds the Windows installers; tagged commits publish the exes as a release.
+
+## Licenses
+
+- `vendor/dino-game.js`, `index.html`, `assets/*`, `vendor/chrome-dino-baseline.html`:
+  Chromium code/assets, BSD-3-Clause, © The Chromium Authors
+  (see `vendor/THIRD-PARTY-NOTICES`).
+- Everything in `src/dk/`, `main.js`, tooling: MIT, © Dino King contributors.
+
+The exe is unsigned; Windows SmartScreen may show "More info → Run anyway"
+until the project is signed or has established reputation.

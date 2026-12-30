@@ -1,0 +1,63 @@
+name: Build Windows EXE
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Smoke + parity test (Electron under xvfb)
+        run: xvfb-run -a npx electron --no-sandbox --disable-gpu tools/smoke.js
+
+      - name: Build the single-file artifact
+        run: python3 tools/build_singlefile.py
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DinoKing-singlefile
+          path: dist/DinoKing.html
+
+  build:
+    needs: smoke
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build Windows installers (NSIS + portable)
+        run: npx electron-builder --win nsis portable
+        env:
+          # Set these repository secrets to sign the exe (optional).
+          # CSC_LINK: ${{ secrets.CSC_LINK }}
+          # CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+
+      - name: Upload exe artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: DinoKing-windows-exe
+          path: release/*.exe
+
+      - name: Attach exes to a GitHub Release (on tags)
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: release/*.exe
