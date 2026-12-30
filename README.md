@@ -18,12 +18,19 @@ Web (any static server):
 
 ```bash
 python3 -m http.server 8080
+# http://localhost:8080/landing.html → landing page (play links, relics, records)
 # http://localhost:8080/            → chrome://dino (exact parity)
 # http://localhost:8080/?classic=1  → same, explicit
-# http://localhost:8080/?dk=1       → Dino King
+# http://localhost:8080/?dk=1       → Dino King (title screen → run)
 # http://localhost:8080/?dk=1&mode=daily   → seeded daily run
 # http://localhost:8080/?dk=1&seed=endless:demo&debug=1
 ```
+
+Dino King mode opens on a title/landing overlay (mode buttons, controls,
+relic legend, your saved records) with a slim HUD bar — pause and menu
+buttons included. Press Space or hit a mode button to play; the overlay can
+be reopened any time from the HUD's Menu button. None of this exists in
+classic mode, which stays pixel-for-pixel chrome://dino.
 
 Desktop (Windows exe):
 
@@ -58,33 +65,45 @@ wine, or build on Windows CI where everything runs natively.
 | Space / ArrowUp      | jump (again mid-air with Double Jump active)  |
 | ArrowDown            | duck                                          |
 | Enter                | restart                                       |
+| P                    | pause / resume (Dino King mode)               |
+| Touch buttons        | jump / duck on coarse-pointer devices (DK)    |
 | 1..8                 | *debug only* (`?debug=1`): grant abilities    |
 
-Debug grant order follows the implemented launch set:
-`1` Invincibility · `2` Double Jump · `3` Magnet.
+Debug grant order follows the ability table below:
+`1` Link · `2` Invincibility · `3` Increased Speed · `4` Double Jump ·
+`5` Time Slower · `6` Magnet · `7` Laser · `8` Gigantification.
 
 ## Launch ability set (implemented)
 
-| Ability       | Rarity | Behaviour                                                        |
-| ------------- | ------ | ---------------------------------------------------------------- |
-| Invincibility | rare   | 6 s, pass through hazards; dotted ring flashes in warning window |
-| Double Jump   | common | 12 s, up to 3 jumps, budget refills on landing                   |
-| Magnet        | common | 8 s, pulls amber/relics within 140 px along dotted pull lines    |
+| Ability            | Rarity | Behaviour                                                        |
+| ------------------ | ------ | ---------------------------------------------------------------- |
+| Link               | common | 8 s, pickups chain a score multiplier up to ×2.0 and extend it; every 5th link smashes the next obstacle |
+| Invincibility      | rare   | 6 s, pass through hazards; dotted ring flashes in warning window |
+| Increased Speed    | rare   | 5 s, world at 1.35× and King Score ×1.25; conflicts with Time Slower |
+| Double Jump        | common | 12 s, up to 3 jumps, budget refills on landing                   |
+| Time Slower        | epic   | 5 s, world at 0.55× while ability timers stay real-time; conflicts with Increased Speed |
+| Magnet             | common | 8 s, pulls amber/relics within 140 px along dotted pull lines    |
+| Laser              | epic   | 3 charges, destroys the hazard that reaches you (armored targets cost 2) |
+| Gigantification    | epic   | 6 s, destruction aura smashes hazards that reach you; conflicts with Invincibility |
 
 Relics spawn roughly once a minute with a pity timer (a rare+ relic is forced
-after 45 s without one). Amber clusters spawn every 4–7 s; each shard is +25
-King Score. The Game Over panel keeps the exact Chrome layout and adds a
-1-bit summary: `AMBER`, `KING`, `SEED`.
+after 45 s without one). Amber spawns every 4–7 s in seeded patterns (jump
+arc, low line, high line, zigzag); each shard is +25 King Score, chained
+pickups build a streak bonus, and jumping clear of an obstacle pays a +50
+near-miss bonus. The Game Over panel keeps the exact Chrome layout and adds
+a 1-bit summary: `AMBER`, `KING`, `SEED` (plus `STREAK` on a good combo).
 
 ## Architecture
 
 ```
+landing.html               Landing page (play links, relic guide, saved records)
 index.html                 Chrome offline page shell (rebuilt from Chromium sources)
 vendor/dino-game.js        upstream Chromium bundle + the only patch: a small
                            hook block that exposes window.DinoGame and forwards
                            preUpdate / resolveCollision / onGameOver / render
                            to window.__dinoKing when it exists
-src/dk/dk.js               Dino King layer (installed only with ?dk=1)
+src/dk/dk.js               Dino King layer (installed only with ?dk=1):
+                           canvas gameplay + the title-screen/HUD/touch DOM UI
 src/dk/lib/abilities.js    data-driven ability schema + stack rules
 src/dk/lib/collision.js    authoritative hit-resolution priority
 src/dk/lib/pixel.js        1-bit drawing helpers (sprite digits mirror DistanceMeter)
@@ -112,8 +131,11 @@ Checks (all must pass):
    absorbs randomized blink timing) to `vendor/chrome-dino-baseline.html`;
 2. classic/default pages never define `window.__dinoKing`;
 3. Space starts runs on both classic and dk pages;
-4. `?dk=1` grants abilities, collects amber, advances state, stays alive
-   under Invincibility, with no console errors.
+4. `?dk=1` shows the landing overlay, Space dismisses it and starts the run,
+   debug keys grant all eight abilities with their conflict rules, pause
+   toggles, pickups spawn, state advances, and the run stays alive under
+   Invincibility, with no console errors;
+5. `landing.html` renders its headline and play links cleanly.
 
 CI (`.github/workflows/build.yml`) runs the smoke test on every push, then
 builds the Windows installers; tagged commits publish the exes as a release.

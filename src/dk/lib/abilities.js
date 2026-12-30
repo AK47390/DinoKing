@@ -35,7 +35,7 @@ export const ABILITIES = [
       maxLinks: 12,
       autoDestroyEvery: 5,
     },
-    implemented: false,
+    implemented: true,
   },
   {
     id: "invincibility",
@@ -57,7 +57,7 @@ export const ABILITIES = [
     stackRule: "refresh",
     conflicts: ["timeslower"],
     params: { speedFactor: 1.35, scoreFactor: 1.25 },
-    implemented: false,
+    implemented: true,
   },
   {
     id: "doublejump",
@@ -79,7 +79,7 @@ export const ABILITIES = [
     stackRule: "refresh",
     conflicts: ["speed"],
     params: { worldTimeScale: 0.55, timersRealTime: true },
-    implemented: false,
+    implemented: true,
   },
   {
     id: "magnet",
@@ -106,7 +106,7 @@ export const ABILITIES = [
       armoredCost: 2,
       rangePx: 600,
     },
-    implemented: false,
+    implemented: true,
   },
   {
     id: "gigantification",
@@ -121,7 +121,7 @@ export const ABILITIES = [
       destroys: "destructible",
       pitImmune: false,
     },
-    implemented: false,
+    implemented: true,
   },
 ];
 
